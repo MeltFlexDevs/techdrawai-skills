@@ -24,7 +24,7 @@ The first time Claude uses a TechDraw AI tool, Claude Code opens your browser. S
 | --- | --- |
 | `/techdrawai:cad-part` | `text_to_cad`: an exact part as STEP and STL, from a description, a dimensioned sketch or a photo, and follow-up changes to it |
 | `/techdrawai:drafting` | A dimensioned technical drawing from a photo or a description: standard, projection, sheet and the one measurement that sets the scale |
-| `/techdrawai:cad` | DXF and DWG at true size, printable STL from artwork, and textured 3D models from a photo or a drawing |
+| `/techdrawai:cad` | DXF and DWG at true size, printable STL from artwork, and exact CAD parts from a drawing |
 
 Claude picks the right skill from your request. The slash commands are there if you want one explicitly.
 
@@ -39,11 +39,10 @@ Claude picks the right skill from your request. The slash commands are there if 
 | `image_to_stl` | Flat artwork → printable STL | free |
 | `drawing_to_3d` | Technical drawing or sketch → exact CAD part (STEP, STL, 3MF) | 80, Studio plan |
 | `cad_to_drawing` | CAD part → dimensioned technical drawing | 5, Studio plan |
-| `photo_to_3d` | Photo → textured 3D model (GLB, STL, OBJ, FBX, USDZ) | 80, Studio plan |
 | `check_job` | Progress and files of a 3D or CAD job | free |
 | `identify_product` | Name the object in a photo | free |
 | `get_credits` | Balance, plan and costs | free |
-| `upload_file` | Upload link for a local image (used with `curl` where there is a shell) | free |
+| `upload_file` | Upload link for a local image, returned as data; the skills give the `curl` command | free |
 | `upload_photo` | File picker card for a photo or drawing (in Claude's apps) | free |
 
 Generations that fail, or build nothing, are refunded automatically. Plans: <https://techdrawai.com/app/subscription>.

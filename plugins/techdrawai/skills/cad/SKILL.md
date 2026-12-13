@@ -1,13 +1,13 @@
 ---
 name: cad
-description: Turn drawings, sketches, logos and photos into CAD and print files with TechDraw AI. Use when the user wants a DXF or DWG for CAD, CNC, laser or plasma cutting, or to import into Fusion 360, SolidWorks, Onshape, FreeCAD, AutoCAD, Rhino or LightBurn. Also use when they want a printable STL from flat artwork, or a textured 3D model (GLB) reconstructed from a photo or a drawing.
+description: Turn drawings, sketches, logos and photos into CAD and print files with TechDraw AI. Use when the user wants a DXF or DWG for CAD, CNC, laser or plasma cutting, or to import into Fusion 360, SolidWorks, Onshape, FreeCAD, AutoCAD, Rhino or LightBurn. Also use when they want a printable STL from flat artwork, or an exact CAD model (STEP) of the part a drawing describes.
 ---
 
-# TechDraw AI: DXF, DWG, STL and 3D models
+# TechDraw AI: DXF, DWG, STL and CAD parts
 
 These tools work on what is already drawn or photographed. For a drawing, use the `drafting` skill first. For an exact part modelled from sizes, use the `cad-part` skill (`text_to_cad`).
 
-Inputs are image URLs. A local file goes in through `upload_file` and its curl command where there is a shell, or through `upload_photo`'s file picker in a chat, as the other skills describe. Any earlier TechDraw AI result can be passed straight on.
+Inputs are image URLs. A local file goes in through `upload_file` and the curl command written in the `drafting` skill where there is a shell, or through `upload_photo`'s file picker in a chat, as the other skills describe. Any earlier TechDraw AI result can be passed straight on.
 
 ## The tools
 
@@ -17,13 +17,10 @@ Inputs are image URLs. A local file goes in through `upload_file` and its curl c
 - **`image_to_stl`** (free) extrudes flat artwork into a watertight STL: a logo, a sign, a stencil or line art.
   - `size_mm` sets the longest side and `thickness_mm` sets the height.
   - A photo of an object comes out as its outline in relief, not as the object.
-- **`photo_to_3d`** (80 credits, Studio plan) reconstructs a textured mesh (GLB plus STL) from a photo of **one** object.
-  - A cluttered photo reconstructs the clutter. Ask for a clean shot against a plain background.
-  - It follows the photo's shape and colours, not exact dimensions: right for furniture, products and AR, wrong for a part to machine.
 - **`drawing_to_3d`** (80 credits, Studio plan) models the part a technical drawing or dimensioned sketch describes as exact CAD (STEP, STL, 3MF), with the dimensions on the sheet used as written. It is the same AI CAD agent as `text_to_cad`.
 - **`cad_to_drawing`** (5 credits, Studio plan) draws a finished CAD part (its `project_id`) as a dimensioned technical drawing made from the exact model.
-- **`check_job`** (free) reports on a 3D or CAD job: still building, or the finished files.
-  - The 3D tools return a `job_id`. In Claude's apps the card polls by itself. Elsewhere, call `check_job` every 30 seconds until the files are ready: one to five minutes for a photo model, two to eight for a CAD part.
+- **`check_job`** (free) reports on a CAD job: still building, or the finished files.
+  - The CAD tools return a `job_id`. In Claude's apps the card polls by itself. Elsewhere, call `check_job` every 30 seconds until the files are ready, usually two to eight minutes.
 - **`get_credits`** (free) shows the balance, the plan and what each operation costs. Call it before a batch.
 
 ## How to work
@@ -32,8 +29,8 @@ Inputs are image URLs. A local file goes in through `upload_file` and its curl c
    - A laser or plasma cutter wants a DXF of the flat profile at true size.
    - CAD modelling wants a DXF to trace as a sketch, or `text_to_cad` for the whole part.
    - Printing artwork wants `image_to_stl`.
-   - Printing a real object wants `text_to_cad` (exact) or `photo_to_3d` (a look-alike).
+   - Printing a real object wants `text_to_cad`, with its sizes measured or given.
 2. **A trace with almost no contours, or one big blob, means the cut-off is wrong.** Set `threshold` to a number between 100 and 180. Use `invert: true` for light lines on a dark background. A noisy outline cleans up with `smoothing: 2` or `3`.
-3. **With a shell, save the results where the user works:** `curl -sSL -o part.dxf "<url>"`. Report the file names and the credits used.
+3. **With a shell, save the results where the user works:** `curl -sSL -o 'part.dxf' '<url>'`. Report the file names and the credits used.
 4. **Failures are refunded automatically.** Say that, rather than leaving the user wondering.
 5. **No Studio plan, or out of credits:** the tool says so and charges nothing. Tell the user, name the account, and point at <https://techdrawai.com/app/subscription>. Do not retry.
