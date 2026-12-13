@@ -155,6 +155,12 @@ techdrawai model3d -i bracket.jpg --detail high
 
 Full reference at [techdrawai.com/cli](https://techdrawai.com/cli).
 
+## Glama
+
+[![TechDraw AI MCP server](https://glama.ai/mcp/servers/MeltFlexDevs/techdrawai-skills/badges/score.svg)](https://glama.ai/mcp/servers/MeltFlexDevs/techdrawai-skills)
+
+This server is listed on [Glama](https://glama.ai/mcp/servers/MeltFlexDevs/techdrawai-skills). There you can browse its tools, check its quality score and try it online in the [MCP Inspector](https://glama.ai/mcp/inspector) before you install anything. The hosted server, which needs no install, is listed as a [Glama connector](https://glama.ai/mcp/connectors/io.github.MeltFlexDevs/techdrawai).
+
 ## Documentation
 
 - [API reference](https://techdrawai.com/api): every endpoint, request and response
