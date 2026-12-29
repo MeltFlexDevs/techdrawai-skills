@@ -9,6 +9,12 @@
 
 AI agent skills for **turning a photograph of a physical part into engineering documentation** with TechDraw AI. Draft a dimensioned 2D technical drawing, trace it into CAD-ready DXF and DWG, reconstruct the part as a 3D mesh, or render it as a finished product shot. Works with Claude Code, Claude Desktop, Cursor, Codex, VS Code, Windsurf and anything else that loads Markdown skills or speaks MCP.
 
+## See it work
+
+<a href="https://techdrawai.com/mcp#demo"><img src="https://techdrawai.com/docs/ai-cad-toaster-preview.webp" width="100%" alt="TechDraw AI models a red toaster from a text prompt, shows how to build it, simulates how high the toast jumps and makes its technical drawing" /></a>
+
+One text prompt becomes 30 CAD parts in 2 min 55 s, then a 91-step build plan, a simulation and a dimensioned drawing. Recorded in the web app and sped up. In the hosted server and the Claude Code plugin the tools are `text_to_cad`, `write_build_plan`, `simulate_part` and `cad_to_drawing`. [Watch the full video](https://techdrawai.com/mcp#demo) (1:36).
+
 ## New: exact CAD parts, and Claude without an API key
 
 - **`text_to_cad`** models a part as **exact, editable CAD**. You get a STEP for Fusion 360, SolidWorks, FreeCAD or Onshape, and an STL for printing. It works from a written description, a dimensioned sketch or a photo. TechDraw AI's CAD agent writes and runs build123d (OpenCascade) code, measures the solid and checks it against the request. You can keep changing the same part, from Claude or at [techdrawai.com/app/ai-cad](https://techdrawai.com/app/ai-cad).

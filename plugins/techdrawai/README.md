@@ -2,6 +2,12 @@
 
 Model exact CAD parts, draft technical drawings and make CAD and print files, from Claude Code, Cowork or the Claude apps. Everything runs on TechDraw AI's servers under your own TechDraw AI account. There is no CAD kernel to install and no API key to copy.
 
+## See it work
+
+<a href="https://techdrawai.com/mcp#demo"><img src="https://techdrawai.com/docs/ai-cad-toaster-preview.webp" width="100%" alt="TechDraw AI models a red toaster from a text prompt, shows how to build it, simulates how high the toast jumps and makes its technical drawing" /></a>
+
+One text prompt becomes 30 CAD parts in 2 min 55 s, then a 91-step build plan, a simulation and a dimensioned drawing. Recorded in the web app and sped up. In the hosted server and the Claude Code plugin the tools are `text_to_cad`, `write_build_plan`, `simulate_part` and `cad_to_drawing`. [Watch the full video](https://techdrawai.com/mcp#demo) (1:36).
+
 ## Install
 
 ```
