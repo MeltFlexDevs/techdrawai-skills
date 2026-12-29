@@ -2,8 +2,9 @@ import { createRequire } from "node:module";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { ApiError, TechDrawAiClient } from "./api.js";
-import { DRAWING_COST, MODEL_3D_COST } from "./config.js";
-import { describeSaved, saveJobFiles } from "./jobs.js";
+import { buildText, partText, projectIdOf, simText, simulationsText } from "./cad-text.js";
+import { BUILD_AGAIN_COST, DRAWING_COST, MODEL_3D_COST, SIM_MORE_COST } from "./config.js";
+import { describeSaved, describeWritten, saveJobFiles, savePartFile } from "./jobs.js";
 import { saveBuffer, saveImage, saveText, withExtension, } from "./util.js";
 /**
  * Read from package.json rather than written out here. A hardcoded copy is a
@@ -414,7 +415,7 @@ export function createServer() {
     }, async (args) => {
         try {
             const client = TechDrawAiClient.fromConfig();
-            const r = await client.aiCad({ prompt: args.prompt, images: args.images, projectId: args.project_id });
+            const r = await client.aiCad({ prompt: args.prompt, images: args.images, projectId: args.project_id && projectIdOf(args.project_id) });
             return jobStarted("CAD part", r.jobId, ` · project_id: ${r.projectId}`, r.creditsUsed, r.balance);
         }
         catch (err) {
@@ -451,6 +452,7 @@ export function createServer() {
             `the user's TechDraw AI projects for editing. Costs ${DRAWING_COST} credits and requires the Studio plan.`,
         inputSchema: {
             project_id: z.string().describe("The CAD part's project_id."),
+            part: z.string().optional().describe("The name of one part of an assembly, to draw it on its own. Leave out for the whole model."),
             output_path: z
                 .string()
                 .optional()
@@ -459,7 +461,7 @@ export function createServer() {
     }, async (args) => {
         try {
             const client = TechDrawAiClient.fromConfig();
-            const r = await client.cadDrawing(args.project_id);
+            const r = await client.cadDrawing(projectIdOf(args.project_id), args.part);
             const path = saveImage(r.image, args.output_path, "cad-drawing");
             return text(`Technical drawing of ${r.title} saved to:\n  ${path}\n\nEdit it at ${r.editUrl}\n` +
                 `Credits used: ${r.creditsUsed} · Balance: ${r.balance ?? "unknown"}`);
@@ -471,14 +473,15 @@ export function createServer() {
     server.registerTool("photo_to_3d", {
         title: "Reconstruct a textured 3D model from a photo",
         description: "Turn a photo of one real object (furniture, a product) into a textured 3D mesh, as Photo to 3D CAD on " +
-            "techdrawai.com: GLB, STL, OBJ, FBX and USDZ. It follows the photo's shape and colours, not exact dimensions; " +
-            "for a part with real sizes use text_to_cad. Starts a background job (usually one to five minutes) and returns " +
+            "techdrawai.com and the same build (Meshy 7.1, 300k triangles, 4K PBR textures): GLB, STL, OBJ, FBX, USDZ and 3MF. " +
+            "It follows the photo's shape and colours, not exact dimensions; for a part with real sizes use text_to_cad. " +
+            "Starts a background job (usually three to six minutes) and returns " +
             `a job_id for check_job. Costs ${MODEL_3D_COST} credits and requires the Studio plan; refunded if it fails.`,
         inputSchema: {
             image: z
                 .string()
                 .describe("The photo (JPG, PNG or WebP): a local file path, an http(s) URL, or a data:image URL."),
-            detail: z.enum(["draft", "standard", "high"]).optional().describe("Mesh density. Default standard."),
+            detail: z.enum(["draft", "standard", "high"]).optional().describe("Ignored: every model is the best build."),
             textured: z.boolean().optional().describe("Colour textures from the photo. Default true."),
         },
     }, async (args) => {
@@ -493,8 +496,8 @@ export function createServer() {
     });
     server.registerTool("check_job", {
         title: "Check a 3D or CAD job",
-        description: "Report on a job started by text_to_cad, drawing_to_3d or photo_to_3d. While it runs, says so; when it is done, " +
-            "downloads every file (STEP, STL, 3MF for a CAD part; GLB, STL, OBJ, FBX, USDZ for a photo model) to disk and " +
+        description: "Report on a job started by text_to_cad, drawing_to_3d, photo_to_3d, write_build_plan or simulate_part. While it " +
+            "runs, says so. When it is done, gives the build plan or the simulation in words, or downloads every file (STEP, STL, 3MF for a CAD part; GLB, STL, OBJ, FBX, USDZ, 3MF for a photo model) to disk and " +
             "returns the paths. Free. Poll about every 30 seconds.",
         inputSchema: {
             job_id: z.string().describe("The job_id the tool returned."),
@@ -504,6 +507,9 @@ export function createServer() {
         try {
             const client = TechDrawAiClient.fromConfig();
             const job = await client.job(args.job_id);
+            const written = job.status === "failed" ? null : describeWritten(job);
+            if (written)
+                return text(written);
             if (job.status === "running") {
                 const pct = job.progress != null ? ` (${job.progress}%)` : "";
                 return text(`Still building${pct}. Check again in 30 seconds.`);
@@ -526,12 +532,178 @@ export function createServer() {
             return text(`${job.kind === "model-3d" ? "3D model" : "CAD part"} ready:\n${describeSaved(saved, job)}\n` +
                 (job.summary ? `\nWhat the CAD agent built:\n${job.summary}\n` : "") +
                 (job.projectId
-                    ? `\nproject_id: ${job.projectId} (text_to_cad changes it; cad_to_drawing draws it).\n`
+                    ? `\nproject_id: ${job.projectId} (text_to_cad changes it; cad_to_drawing draws it; write_build_plan says how to make it; simulate_part how it behaves).\n`
                     : "") +
                 `Credits used: ${job.creditsUsed ?? 0}`);
         }
         catch (err) {
             return toolError("Job check", err);
+        }
+    });
+    /* ------------------------- a finished CAD part: plan, simulations, files -- */
+    const PROJECT = z.string().describe("The part's project_id, from text_to_cad or drawing_to_3d, or its techdrawai.com link.");
+    const MAX_CREDITS = z.number().int().min(0).optional().describe("Refuse to start if it would take more credits than this. 0: only if it is included.");
+    const SYSTEM_UNITS = z.enum(["metric", "imperial"]).optional().describe("Units of the figures. Default: the account's own setting.");
+    const nextLine = (what, cost) => `${what}: ${cost > 0 ? `${cost} credits` : "included, no credits"}.`;
+    const writeStarted = (what, r) => text(`${what} started. job_id: ${r.jobId}\n` +
+        `Credits: ${r.creditsUsed}${r.creditsUsed ? " (refunded automatically if nothing is made)" : ", this one is included"} · Balance: ${r.balance ?? "unknown"}\n\n` +
+        "Call check_job with this job_id about every 30 seconds to read the result.");
+    server.registerTool("get_cad_part", {
+        title: "Look at a CAD part",
+        description: "An AI CAD part as it is now: overall size, each part with its exact name, size, material and mass, its simulations, " +
+            "what a build plan or the next simulation would cost, and a link to it live in 3D. Free. Requires the Studio plan.",
+        inputSchema: { project_id: PROJECT },
+    }, async (args) => {
+        try {
+            return text(partText(await TechDrawAiClient.fromConfig().cadPart(projectIdOf(args.project_id))));
+        }
+        catch (err) {
+            return toolError("Reading the part", err);
+        }
+    });
+    server.registerTool("get_build_plan", {
+        title: "Read a build plan",
+        description: "How an AI CAD part gets made: each part with its manufacturing process and the other ways it can be made, file " +
+            "formats and steps. The full plan (what to buy, tools, detailed steps, checks) if one is written, otherwise a basic " +
+            "one read off the model. Free. Requires the Studio plan.",
+        inputSchema: { project_id: PROJECT },
+    }, async (args) => {
+        try {
+            const r = await TechDrawAiClient.fromConfig().buildPlan(projectIdOf(args.project_id));
+            return text(`${buildText(r.build)}\n\n${nextLine("Writing the full plan now", r.nextCost)}`);
+        }
+        catch (err) {
+            return toolError("Reading the build plan", err);
+        }
+    });
+    server.registerTool("write_build_plan", {
+        title: "Write a full build plan",
+        description: "Write the full plan for making an AI CAD part: what to buy, tools, the steps of every part, the assembly order and " +
+            "what to check. Starts a background job (one to three minutes) and returns a job_id for check_job; if this version of " +
+            "the model has its plan already, that one is returned for free. The first plan of each version is included; writing " +
+            `it again (again: true) costs ${BUILD_AGAIN_COST} credits, refunded if it fails. Requires the Studio plan.`,
+        inputSchema: {
+            project_id: PROJECT,
+            again: z.boolean().optional().describe("Write a new plan although this version of the model has one."),
+            max_credits: MAX_CREDITS,
+        },
+    }, async (args) => {
+        try {
+            const r = await TechDrawAiClient.fromConfig().writeBuildPlan(projectIdOf(args.project_id), { again: args.again, maxCredits: args.max_credits });
+            return r.build
+                ? text(`${buildText(r.build)}\n\nThis version of the model had its plan already. No credits used.`)
+                : writeStarted("Build plan", r);
+        }
+        catch (err) {
+            return toolError("Build plan", err);
+        }
+    });
+    server.registerTool("set_build_process", {
+        title: "Change how a part is made",
+        description: "Choose another way of making one or more parts of an AI CAD model (print, cnc, laser, sheet, wood, buy...), from the " +
+            "ways its build plan lists for them. The plan and the file formats follow. Saved with the part. Free. Requires the Studio plan.",
+        inputSchema: {
+            project_id: PROJECT,
+            processes: z
+                .record(z.string(), z.string().nullable())
+                .describe('Part names, as get_cad_part gives them, and the process for each: { "Base plate": "laser" }. null goes back to the likeliest way.'),
+        },
+    }, async (args) => {
+        try {
+            const r = await TechDrawAiClient.fromConfig().setBuildProcess(projectIdOf(args.project_id), args.processes);
+            return text(`Changed. The plan now:\n\n${buildText(r.build)}`);
+        }
+        catch (err) {
+            return toolError("Changing the process", err);
+        }
+    });
+    server.registerTool("simulate_part", {
+        title: "Simulate a CAD part",
+        description: "Work out how an AI CAD part behaves: load it carries, bending, tipping, clamping force, fit and the like, with " +
+            "engineering hand formulas on the model's own sizes and materials (not finite element analysis). Starts a background " +
+            "job (one to four minutes) and returns a job_id for check_job. The first simulation of each version of a model is " +
+            `included; each further one costs ${SIM_MORE_COST} credits, refunded if it fails. Requires the Studio plan.`,
+        inputSchema: {
+            project_id: PROJECT,
+            question: z
+                .string()
+                .max(600)
+                .optional()
+                .describe('What to work out, e.g. "How much weight can the shelf hold before it bends 2 mm?". Left out: the question most worth answering.'),
+            units: SYSTEM_UNITS,
+            max_credits: MAX_CREDITS,
+        },
+    }, async (args) => {
+        try {
+            const client = TechDrawAiClient.fromConfig();
+            return writeStarted("Simulation", await client.simulate(projectIdOf(args.project_id), { question: args.question, units: args.units, maxCredits: args.max_credits }));
+        }
+        catch (err) {
+            return toolError("Simulation", err);
+        }
+    });
+    server.registerTool("get_simulations", {
+        title: "Read a part's simulations",
+        description: "Every simulation of an AI CAD part: the answer, its figures, the sliders with their ranges, and a live 3D link. Free. Requires the Studio plan.",
+        inputSchema: { project_id: PROJECT, units: SYSTEM_UNITS },
+    }, async (args) => {
+        try {
+            const r = await TechDrawAiClient.fromConfig().simulations(projectIdOf(args.project_id), args.units);
+            return text(`${simulationsText(r)}\n\n${nextLine("The next simulation", r.nextCost)}`);
+        }
+        catch (err) {
+            return toolError("Reading the simulations", err);
+        }
+    });
+    server.registerTool("adjust_simulation", {
+        title: "Try other values in a simulation",
+        description: "Work a simulation out again for other slider values (another load, length, angle), at once and without AI. Nothing is saved. Free. Requires the Studio plan.",
+        inputSchema: {
+            project_id: PROJECT,
+            simulation_id: z.string().describe("The simulation's id, from get_simulations or check_job."),
+            values: z.record(z.string(), z.number()).describe("Slider ids and numbers, within the ranges the simulation gives. Sliders left out keep their start value."),
+            units: SYSTEM_UNITS,
+        },
+    }, async (args) => {
+        try {
+            const r = await TechDrawAiClient.fromConfig().adjustSimulation(projectIdOf(args.project_id), args.simulation_id, args.values, args.units);
+            return text(simText(r.simulation));
+        }
+        catch (err) {
+            return toolError("Simulation", err);
+        }
+    });
+    server.registerTool("delete_simulation", {
+        title: "Delete a simulation",
+        description: "Take one simulation off an AI CAD part for good. Only when the user asked for it. Free. Requires the Studio plan.",
+        annotations: { destructiveHint: true },
+        inputSchema: { project_id: PROJECT, simulation_id: z.string().describe("The simulation's id, from get_simulations.") },
+    }, async (args) => {
+        try {
+            const r = await TechDrawAiClient.fromConfig().deleteSimulation(projectIdOf(args.project_id), args.simulation_id);
+            return text(`Deleted. Simulations left: ${r.simulations.length}.`);
+        }
+        catch (err) {
+            return toolError("Deleting the simulation", err);
+        }
+    });
+    server.registerTool("export_part_files", {
+        title: "Files of single parts",
+        description: "Files for making the parts of an AI CAD model: one part, several or all, as STEP, STL, 3MF (laid out on a print bed) " +
+            "or DXF (the outline of a flat part, to cut). Several STL or DXF files come as a zip. Saved to disk. Free. Requires the Studio plan.",
+        inputSchema: {
+            project_id: PROJECT,
+            format: z.enum(["step", "stl", "3mf", "dxf"]).optional().describe("Default step. dxf only for flat parts."),
+            parts: z.array(z.string()).min(1).optional().describe("Exact part names, as get_cad_part gives them. Left out: every part."),
+            output_path: z.string().optional().describe("A file or a folder. Defaults to ./techdrawai-output/."),
+        },
+    }, async (args) => {
+        try {
+            const r = await TechDrawAiClient.fromConfig().partFiles(projectIdOf(args.project_id), args.format, args.parts);
+            return text(`${r.format.toUpperCase()} of ${r.parts.length === 1 ? r.parts[0] : `${r.parts.length} parts`} saved to:\n  ${await savePartFile(r, args.output_path)}\n\nLink: ${r.url}\nNo credits used.`);
+        }
+        catch (err) {
+            return toolError("Part files", err);
         }
     });
     /* -------------------------------------------------- identify object -- */

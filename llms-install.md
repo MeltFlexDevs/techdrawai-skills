@@ -45,6 +45,15 @@ Ask the server for the account's balance by calling the `check_credits` tool. It
 | `text_to_cad` | 80 credits |
 | `drawing_to_3d` | 80 credits |
 | `cad_to_drawing` | 5 credits |
+| `get_cad_part` | free |
+| `get_build_plan` | free |
+| `write_build_plan` | first per version included, again 3 credits |
+| `set_build_process` | free |
+| `simulate_part` | first per version included, further ones 5 credits |
+| `get_simulations` | free |
+| `adjust_simulation` | free |
+| `delete_simulation` | free |
+| `export_part_files` | free |
 | `photo_to_3d` | 80 credits |
 | `check_job` | free |
 | `identify_product` | free |

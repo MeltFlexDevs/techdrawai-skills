@@ -2,9 +2,10 @@
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { createServer, VERSION } from "./server.js";
 import { ApiError, TechDrawAiClient, } from "./api.js";
-import { clearApiKey, loadConfig, saveApiKey, CONFIG_PATH, DEFAULT_BASE_URL, KEY_PREFIX, DRAWING_COST, MODEL_3D_COST, } from "./config.js";
+import { clearApiKey, loadConfig, saveApiKey, CONFIG_PATH, DEFAULT_BASE_URL, KEY_PREFIX, BUILD_AGAIN_COST, DRAWING_COST, MODEL_3D_COST, SIM_MORE_COST, } from "./config.js";
 import { loginViaBrowser } from "./auth-login.js";
-import { describeSaved, saveJobFiles, waitForJob } from "./jobs.js";
+import { buildText, partText, projectIdOf, simText, simulationsText } from "./cad-text.js";
+import { describeSaved, describeWritten, saveJobFiles, savePartFile, waitForJob } from "./jobs.js";
 import { saveBuffer, saveImage, saveText, withExtension, } from "./util.js";
 const USAGE = `TechDraw AI — photo to technical drawing, CAD geometry, AI CAD parts, 3D models or renders.
 
@@ -23,8 +24,12 @@ Usage:
   techdrawai cad "<part>" [opts]    AI CAD: description -> exact CAD part, STEP/STL/3MF (${MODEL_3D_COST} credits, Studio)
   techdrawai drawing3d [options]    Drawing or sketch -> exact CAD part, STEP/STL/3MF (${MODEL_3D_COST} credits, Studio)
   techdrawai cad-drawing <project>  AI CAD part -> dimensioned technical drawing (${DRAWING_COST} credits, Studio)
-  techdrawai model3d [options]      Photo -> textured 3D mesh, GLB/STL/OBJ/FBX/USDZ (${MODEL_3D_COST} credits, Studio)
-  techdrawai job <jobId>            Check a 3D or CAD job and save its files (free)
+  techdrawai part <project>         An AI CAD part: its parts, sizes, materials and prices (free, Studio)
+  techdrawai build <project> [opts] How to make it: read the plan (free) or --write the full one (Studio)
+  techdrawai simulate <project> ["question"]   How it behaves: read (free) or ask (Studio)
+  techdrawai files <project> [opts] One part, several or all as STEP, STL, 3MF or DXF (free, Studio)
+  techdrawai model3d [options]      Photo -> textured 3D mesh, GLB/STL/OBJ/FBX/USDZ/3MF (${MODEL_3D_COST} credits, Studio)
+  techdrawai job <jobId>            Check a job: saves its files, or prints its plan or simulation (free)
   techdrawai identify -i <image>    Name the object in a photo (free)
 
 draw options:
@@ -91,12 +96,40 @@ drawing3d options:
   -o, --out <dir>                   Folder for the files (default ./techdrawai-output/)
 
 cad-drawing options:
-  <project>                         The AI CAD project id                            [required]
+  <project>                         The AI CAD project id, or its link               [required]
+      --part <name>                 One part of an assembly on its own
   -o, --out <path>                  Where to save the .png (default ./techdrawai-output/)
+
+build options:
+  <project>                         The AI CAD project id, or its link               [required]
+      --write                       Write the full plan: what to buy, tools, steps, checks. The first of
+                                    each version of the model is included
+      --again                       Write it again although there is one (${BUILD_AGAIN_COST} credits)
+      --set <part=process>          Make a part another way: print, cnc, laser, sheet, wood, buy…
+                                    (repeatable; part=auto goes back to the likeliest way)
+      --max-credits <number>        Do not start if it would take more than this
+      --json                        Print the API's JSON instead of text
+
+simulate options:
+  <project>                         The AI CAD project id, or its link               [required]
+  "question"                        What to work out; the first of each version of the model is
+                                    included, each further one ${SIM_MORE_COST} credits
+      --auto                        Let the AI pick the question most worth answering
+      --id <simulation>             Work a saved simulation out again, with --value (free)
+      --value <slider=number>       A slider's value (repeatable)
+      --delete <simulation>         Take a simulation off the part
+  -u, --units <metric|imperial>     Default: your account's setting
+      --max-credits <number>        Do not start if it would take more than this
+      --json                        Print the API's JSON instead of text
+
+files options:
+  <project>                         The AI CAD project id, or its link               [required]
+      --part <name>                 A part's exact name (repeatable; default every part)
+  -f, --format <step|stl|3mf|dxf>   Default step; dxf only for flat parts
+  -o, --out <path>                  File or folder (default ./techdrawai-output/)
 
 model3d options:
   -i, --image <path|url>            Photo of one object, JPG, PNG or WebP            [required]
-  -d, --detail <draft|standard|high>  Mesh density (default standard)
       --no-texture                  Skip colour textures
   -o, --out <dir>                   Folder for the files (default ./techdrawai-output/)
 
@@ -132,11 +165,22 @@ const ALIASES = {
     "--size-mm": "sizeMm",
     "--min-feature-mm": "minFeatureMm",
     "--project": "project",
+    "--part": "part",
+    "-f": "format", "--format": "format",
+    "--write": "write",
+    "--again": "again",
+    "--auto": "auto",
+    "--set": "set",
+    "--id": "id",
+    "--value": "value",
+    "--delete": "delete",
+    "--max-credits": "maxCredits",
+    "--json": "json",
 };
 /** Flags that take no value. */
-const BOOLEANS = new Set(["invert", "dwg", "noTexture"]);
+const BOOLEANS = new Set(["invert", "dwg", "noTexture", "write", "again", "auto", "json"]);
 /** Flags that may be repeated and collect into an array. */
-const REPEATABLE = new Set(["measure"]);
+const REPEATABLE = new Set(["measure", "part", "set", "value"]);
 function parseFlags(argv) {
     const out = {};
     for (let i = 0; i < argv.length; i++) {
@@ -399,6 +443,11 @@ async function reportJob(job, out) {
         console.log(`Answer with: techdrawai cad "<your answers>" --project ${job.projectId}`);
         return;
     }
+    const written = describeWritten(job);
+    if (written) {
+        console.log(written);
+        return;
+    }
     const saved = await saveJobFiles(job, out, job.kind === "model-3d" ? "model" : "part");
     console.log(describeSaved(saved, job));
     if (job.summary)
@@ -434,7 +483,7 @@ async function cmdCad(argv) {
     const { value: prompt, rest } = positional(others, 'Describe the part in quotes, e.g. techdrawai cad "L bracket 40 x 40 x 30 mm, 4 mm wall, two 5.5 mm holes per flange".');
     const flags = parseFlags(rest);
     const client = TechDrawAiClient.fromConfig();
-    const r = await client.aiCad({ prompt, images, projectId: str(flags, "project") });
+    const r = await client.aiCad({ prompt, images, projectId: projectOf(str(flags, "project")) });
     console.error(`Charged ${r.creditsUsed} credits (refunded if nothing is built) · balance ${r.balance} · project ${r.projectId}`);
     await finishJob(client, r.jobId, str(flags, "out"), "AI CAD part");
 }
@@ -463,10 +512,105 @@ async function cmdCadDrawing(argv) {
     const flags = parseFlags(rest);
     const client = TechDrawAiClient.fromConfig();
     console.error("Drawing the part from the CAD model… (usually one to two minutes)");
-    const r = await client.cadDrawing(projectId);
+    const r = await client.cadDrawing(projectIdOf(projectId), list(flags, "part")[0]);
     console.log(`Saved to ${saveImage(r.image, str(flags, "out"), "cad-drawing")}`);
     console.log(`Edit it at ${r.editUrl}`);
     console.log(`Credits used: ${r.creditsUsed} · Balance: ${r.balance ?? "unknown"}`);
+}
+const projectOf = (value) => (value === undefined ? undefined : projectIdOf(value));
+/** A repeatable flag's values. */
+const list = (flags, key) => (Array.isArray(flags[key]) ? flags[key] : []);
+/** `name=value`, split at the last "=", because a part's name may hold one. */
+function pair(entry, flag) {
+    const at = entry.lastIndexOf("=");
+    if (at < 1 || at === entry.length - 1)
+        fail(`${flag} expects name=value (got "${entry}").`);
+    return [entry.slice(0, at).trim(), entry.slice(at + 1).trim()];
+}
+const costLine = (what, cost) => `${what}: ${cost > 0 ? `${cost} credits` : "included, no credits"}.`;
+/** Text for a person, the API's own JSON for a script. */
+const print = (flags, json, words) => console.log(flags.json ? JSON.stringify(json, null, 2) : words);
+/** Wait for a build plan or a simulation and print it. */
+async function finishWritten(client, jobId, flags, what) {
+    console.error(`${what} started (job ${jobId}). Waiting for it… Ctrl+C is safe: resume with \`techdrawai job ${jobId}\`.`);
+    const job = await waitForJob(client, jobId, { intervalMs: 5_000, timeoutMs: 12 * 60_000 });
+    if (flags.json && job.status !== "failed")
+        console.log(JSON.stringify(job, null, 2));
+    else
+        await reportJob(job, undefined);
+}
+async function cmdPart(argv) {
+    const { value, rest } = positional(argv, "Give the AI CAD project id or link, e.g. techdrawai part 5f1e0c2a-…");
+    const flags = parseFlags(rest);
+    const r = await TechDrawAiClient.fromConfig().cadPart(projectIdOf(value));
+    print(flags, r, partText(r));
+}
+async function cmdBuild(argv) {
+    const { value, rest } = positional(argv, "Give the AI CAD project id or link, e.g. techdrawai build 5f1e0c2a-…");
+    const flags = parseFlags(rest);
+    const id = projectIdOf(value);
+    const client = TechDrawAiClient.fromConfig();
+    const picks = list(flags, "set").map((entry) => pair(entry, "--set"));
+    if (picks.length) {
+        const r = await client.setBuildProcess(id, Object.fromEntries(picks.map(([part, process]) => [part, process === "auto" ? null : process])));
+        if (!flags.write && !flags.again)
+            return print(flags, r, buildText(r.build));
+    }
+    if (flags.write || flags.again) {
+        const r = await client.writeBuildPlan(id, { again: flags.again === true, maxCredits: number(flags, "maxCredits", "--max-credits") });
+        if (r.build) {
+            console.error("This version of the model has its plan already (--again writes a new one). No credits used.");
+            return print(flags, r, buildText(r.build));
+        }
+        console.error(r.creditsUsed ? `Charged ${r.creditsUsed} credits (refunded if it fails) · balance ${r.balance ?? "unknown"}` : "Included, no credits used.");
+        return finishWritten(client, r.jobId, flags, "Build plan");
+    }
+    const r = await client.buildPlan(id);
+    print(flags, r, `${buildText(r.build)}\n\n${costLine("Writing the full plan now (--write, or --again when there is one)", r.nextCost)}`);
+}
+async function cmdSimulate(argv) {
+    const { value, rest } = positional(argv, 'Give the AI CAD project id or link, e.g. techdrawai simulate 5f1e0c2a-… "Will it hold 20 kg?"');
+    const id = projectIdOf(value);
+    // What is left with no dash and no flag before it is the question.
+    const at = rest.findIndex((a, i) => !a.startsWith("-") && !(i > 0 && ALIASES[rest[i - 1]] !== undefined && !BOOLEANS.has(ALIASES[rest[i - 1]])));
+    const question = at === -1 ? undefined : rest[at].trim();
+    const flags = parseFlags(at === -1 ? rest : [...rest.slice(0, at), ...rest.slice(at + 1)]);
+    const units = choice(str(flags, "units"), ["metric", "imperial"], "--units");
+    const client = TechDrawAiClient.fromConfig();
+    const gone = str(flags, "delete");
+    if (gone) {
+        const r = await client.deleteSimulation(id, gone);
+        return print(flags, r, `Deleted. Simulations left: ${r.simulations.length}.`);
+    }
+    const card = str(flags, "id");
+    const values = Object.fromEntries(list(flags, "value").map((entry) => {
+        const [slider, v] = pair(entry, "--value");
+        if (!Number.isFinite(Number(v)))
+            fail(`--value ${slider} must be a number.`);
+        return [slider, Number(v)];
+    }));
+    if (!card && Object.keys(values).length)
+        fail("--value needs --id, the simulation it belongs to.");
+    if (card) {
+        const r = await client.adjustSimulation(id, card, values, units);
+        return print(flags, r, simText(r.simulation));
+    }
+    if (question || flags.auto) {
+        const r = await client.simulate(id, { question, units, maxCredits: number(flags, "maxCredits", "--max-credits") });
+        console.error(r.creditsUsed ? `Charged ${r.creditsUsed} credits (refunded if it fails) · balance ${r.balance ?? "unknown"}` : "Included, no credits used.");
+        return finishWritten(client, r.jobId, flags, "Simulation");
+    }
+    const r = await client.simulations(id, units);
+    print(flags, r, `${simulationsText(r)}\n\n${costLine("The next simulation", r.nextCost)}`);
+}
+async function cmdFiles(argv) {
+    const { value, rest } = positional(argv, 'Give the AI CAD project id or link, e.g. techdrawai files 5f1e0c2a-… --part "Base plate" --format dxf');
+    const flags = parseFlags(rest);
+    const parts = list(flags, "part");
+    const format = choice(str(flags, "format"), ["step", "stl", "3mf", "dxf"], "--format");
+    const r = await TechDrawAiClient.fromConfig().partFiles(projectIdOf(value), format, parts.length ? parts : undefined);
+    console.log(`Saved to ${await savePartFile(r, str(flags, "out"))}`);
+    console.log(`${r.parts.length === 1 ? r.parts[0] : `${r.parts.length} parts`} · no credits used`);
 }
 async function cmdJob(argv) {
     const { value: jobId, rest } = positional(argv, "Give the job id, e.g. techdrawai job 0b9c…");
@@ -557,6 +701,14 @@ async function main() {
             return cmdCad(rest);
         case "cad-drawing":
             return cmdCadDrawing(rest);
+        case "part":
+            return cmdPart(rest);
+        case "build":
+            return cmdBuild(rest);
+        case "simulate":
+            return cmdSimulate(rest);
+        case "files":
+            return cmdFiles(rest);
         case "job":
             return cmdJob(rest);
         case "drawing3d":

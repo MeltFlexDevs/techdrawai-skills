@@ -1,9 +1,9 @@
 # TechDraw AI Skills
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-22c55e.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-0.5.0-3b82f6.svg)](./VERSION)
+[![Version](https://img.shields.io/badge/version-0.6.0-3b82f6.svg)](./VERSION)
 [![Skills](https://img.shields.io/badge/skills-2-8b5cf6.svg)](#skills)
-[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code%20plugin-0.5.0-d97706.svg)](./plugins/techdrawai/README.md)
+[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code%20plugin-0.5.4-d97706.svg)](./plugins/techdrawai/README.md)
 [![npm](https://img.shields.io/badge/npm-techdrawai--mcp-cb3837.svg)](https://www.npmjs.com/package/techdrawai-mcp)
 [![Website](https://img.shields.io/badge/techdrawai.com-f97316.svg)](https://techdrawai.com)
 
@@ -117,6 +117,15 @@ The key is shown exactly once at creation. Only its SHA-256 is stored, so nobody
 | `text_to_cad` | AI CAD: description (+ up to 3 photos or sketches) to an exact CAD part, STEP, STL, 3MF | 80 credits |
 | `drawing_to_3d` | Technical drawing or sketch to an exact CAD part, STEP, STL, 3MF | 80 credits |
 | `cad_to_drawing` | CAD part to a dimensioned technical drawing | 5 credits |
+| `get_cad_part` | A finished CAD part: its parts by exact name, sizes, materials, masses | Free |
+| `get_build_plan` | How to make it: the process per part, the other ways, the steps | Free |
+| `write_build_plan` | The full build plan: what to buy, tools, detailed steps, assembly, checks | First per version included, again 3 credits |
+| `set_build_process` | Make a part another way (print, CNC, laser, wood...) | Free |
+| `simulate_part` | A question about how it behaves (load, bending, tipping), answered with sliders. Hand formulas, not finite element analysis | First per version included, further ones 5 credits |
+| `get_simulations` | Read the simulations of a part | Free |
+| `adjust_simulation` | Move a simulation's sliders | Free |
+| `delete_simulation` | Take a simulation off the part | Free |
+| `export_part_files` | One part, several or all as STEP, STL, 3MF, or DXF for flat parts | Free |
 | `photo_to_3d` | Photo to a textured 3D mesh, GLB, STL, OBJ, FBX, USDZ | 80 credits |
 | `check_job` | Progress of a 3D or CAD job; saves the files when it is done | free |
 | `identify_product` | Name the object in a photo | Free |

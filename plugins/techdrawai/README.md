@@ -45,6 +45,15 @@ Claude picks the right skill from your request. The slash commands are there if 
 | `image_to_stl` | Flat artwork → printable STL | free |
 | `drawing_to_3d` | Technical drawing or sketch → exact CAD part (STEP, STL, 3MF) | 80, Studio plan |
 | `cad_to_drawing` | CAD part → dimensioned technical drawing | 5, Studio plan |
+| `get_cad_part` | A finished CAD part: its parts by exact name, sizes, materials, masses | free |
+| `get_build_plan` | How to make it: the process per part, the other ways, the steps | free |
+| `write_build_plan` | The full build plan: what to buy, tools, detailed steps, assembly, checks | first per version included, again 3 |
+| `set_build_process` | Make a part another way (print, CNC, laser, wood...) | free |
+| `simulate_part` | A question about how it behaves (load, bending, tipping), answered with sliders. Hand formulas, not finite element analysis | first per version included, further ones 5 |
+| `get_simulations` | Read the simulations of a part | free |
+| `adjust_simulation` | Move a simulation's sliders | free |
+| `delete_simulation` | Take a simulation off the part | free |
+| `export_part_files` | One part, several or all as STEP, STL, 3MF, or DXF for flat parts | free |
 | `check_job` | Progress and files of a 3D or CAD job | free |
 | `identify_product` | Name the object in a photo | free |
 | `get_credits` | Balance, plan and costs | free |

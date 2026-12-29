@@ -1,4 +1,5 @@
 import { join, isAbsolute } from "node:path";
+import { buildText, simText } from "./cad-text.js";
 import { OUTPUT_DIR, downloadToFile, timestamp } from "./util.js";
 /**
  * 3D and CAD jobs: started by one call, finished minutes later. The MCP tools
@@ -34,6 +35,25 @@ export function describeSaved(result, job) {
     const lines = Object.entries(result.saved).map(([format, path]) => `  • ${format.toUpperCase()}: ${path}`);
     const failed = Object.entries(result.failed).map(([format, why]) => `  • ${format.toUpperCase()} not saved (${why}); link: ${job.files?.[format]}`);
     return [...lines, ...failed].join("\n");
+}
+/** A build plan or a simulation job in words, or null for a job whose result is files. */
+export function describeWritten(job) {
+    if (job.kind !== "ai-cad-build" && job.kind !== "ai-cad-simulate")
+        return null;
+    const what = job.kind === "ai-cad-build" ? "build plan" : "simulation";
+    if (job.status === "running")
+        return `The ${what} is still being worked out. Check again in 30 seconds.`;
+    if (job.status === "declined")
+        return `No ${what} was made: ${job.reason ?? ""} Nothing was charged.`;
+    const body = job.build ? buildText(job.build) : job.simulation ? simText(job.simulation) : "";
+    return `${body}\n\nCredits used: ${job.creditsUsed ?? 0}${job.projectId ? ` · project_id: ${job.projectId}` : ""}`;
+}
+/** Save an exported part file: to `out` when it names a file, else into it (or the default folder). */
+export async function savePartFile(file, out) {
+    const ext = file.filename.split(".").pop() ?? file.format;
+    const named = out?.trim();
+    const target = named && /\.(step|stp|stl|3mf|dxf|zip)$/i.test(named) ? named : join(named || OUTPUT_DIR, file.filename);
+    return downloadToFile(file.url, target, "part", ext);
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /**

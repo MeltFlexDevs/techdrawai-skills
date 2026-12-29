@@ -14,6 +14,7 @@ const TEXT_DRAWING_TIMEOUT_MS = 200_000;
 const JOB_START_TIMEOUT_MS = 90_000;
 /** The CAD part drawing renders the model and drafts it: server maxDuration 300s. */
 const CAD_DRAWING_TIMEOUT_MS = 330_000;
+const cadPath = (projectId) => `/api/v1/ai-cad/${encodeURIComponent(projectId)}`;
 /** Thrown for every non-OK reply, carrying the server's machine-readable code. */
 export class ApiError extends Error {
     code;
@@ -131,12 +132,47 @@ export class TechDrawAiClient {
         });
     }
     /** A dimensioned technical drawing of an AI CAD part. Studio plan only. */
-    async cadDrawing(projectId) {
+    async cadDrawing(projectId, part) {
         return this.request(`/api/v1/ai-cad/${encodeURIComponent(projectId)}/drawing`, {
             method: "POST",
-            body: {},
+            body: part ? { part } : {},
             timeoutMs: CAD_DRAWING_TIMEOUT_MS,
         });
+    }
+    /** An AI CAD part as it is now: its parts, plan, simulations and prices. Free. */
+    async cadPart(projectId) {
+        return this.request(cadPath(projectId), { method: "GET" });
+    }
+    /** The build plan as it stands. Free. */
+    async buildPlan(projectId) {
+        return this.request(`${cadPath(projectId)}/build`, { method: "GET" });
+    }
+    /** Write the full build plan. A job, or at once the plan this version of the model has. */
+    async writeBuildPlan(projectId, opts = {}) {
+        return this.request(`${cadPath(projectId)}/build`, { method: "POST", body: opts, timeoutMs: JOB_START_TIMEOUT_MS });
+    }
+    /** Make parts another way; null goes back to the likeliest. Free. */
+    async setBuildProcess(projectId, processes) {
+        return this.request(`${cadPath(projectId)}/build`, { method: "PATCH", body: { processes } });
+    }
+    /** Every simulation of the part. Free. */
+    async simulations(projectId, units) {
+        return this.request(`${cadPath(projectId)}/simulate${units ? `?units=${units}` : ""}`, { method: "GET" });
+    }
+    /** Work one question out. A job. */
+    async simulate(projectId, opts = {}) {
+        return this.request(`${cadPath(projectId)}/simulate`, { method: "POST", body: opts, timeoutMs: JOB_START_TIMEOUT_MS });
+    }
+    /** A simulation at other slider values. Free, nothing is saved. */
+    async adjustSimulation(projectId, simulationId, values, units) {
+        return this.request(`${cadPath(projectId)}/simulate/${encodeURIComponent(simulationId)}`, { method: "POST", body: { values, units } });
+    }
+    async deleteSimulation(projectId, simulationId) {
+        return this.request(`${cadPath(projectId)}/simulate/${encodeURIComponent(simulationId)}`, { method: "DELETE" });
+    }
+    /** One part of the model, several, or all, as a permanent link. Free. */
+    async partFiles(projectId, format, parts) {
+        return this.request(`${cadPath(projectId)}/files`, { method: "POST", body: { format, parts }, timeoutMs: CAD_DRAWING_TIMEOUT_MS });
     }
     /** Product photo → textured 3D mesh (Meshy). Starts a job; poll `job()`. Studio plan only. */
     async model3d(params) {

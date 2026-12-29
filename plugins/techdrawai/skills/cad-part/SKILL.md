@@ -1,6 +1,6 @@
 ---
 name: cad-part
-description: Model a mechanical part as exact, editable CAD (a STEP file plus an STL) with TechDraw AI's CAD agent, from a written description, a dimensioned sketch or a photo. Use when the user wants a real CAD model, a STEP or STP file, a part to open in Fusion 360, SolidWorks, FreeCAD, Onshape or another CAD program, a part to 3D print or machine with exact dimensions, or wants to change a part made this way.
+description: Model a mechanical part as exact, editable CAD (a STEP file plus an STL) with TechDraw AI's CAD agent, from a written description, a dimensioned sketch or a photo. Use when the user wants a real CAD model, a STEP or STP file, a part to open in Fusion 360, SolidWorks, FreeCAD, Onshape or another CAD program, a part to 3D print or machine with exact dimensions, wants to change a part made this way, or asks how to make it (a build plan) or how it behaves (load, bending, tipping).
 ---
 
 # TechDraw AI: an exact CAD part from a description or a sketch
@@ -36,6 +36,20 @@ It costs **80 credits** and needs the TechDraw AI **Studio** plan. If nothing ge
 - **Questions instead of a part.** Sometimes the description is too ambiguous to model. Then `check_job` returns the agent's questions and nothing is charged. Put them to the user, then call `text_to_cad` again with the answers and the same `project_id`.
 - **Changes.** To change the part ("make the holes M5 clearance", "add a 2 mm fillet on the outer edges"), call `text_to_cad` with the change as the prompt and the part's `project_id`. The agent edits that model instead of starting over. Each change is another 80 credits, so batch several changes into one prompt.
 - The part also appears in the user's AI CAD projects at <https://techdrawai.com/app/ai-cad>. They can rotate it there, keep changing it, or make a technical drawing of it.
+
+## How to make it, and how it behaves
+All of these take the `project_id` (or the part's techdrawai.com link) and need Studio.
+- `get_cad_part` — the parts with their **exact names**, sizes, materials and masses, and what a plan or a simulation would cost. **Free.** Call it first: the other tools take these names.
+- `get_build_plan` — how each part is made, the other ways it can be made, and the steps. **Free.**
+- `write_build_plan` — the full plan: what to buy, tools, detailed steps, assembly order, checks. A job for `check_job`. The first per version of the model is included; `again: true` costs **3 credits**, so ask before using it.
+- `set_build_process` — `{ "Base plate": "laser" }`; only the ways the plan lists. **Free.**
+- `simulate_part` — `question` in words ("How much weight can the shelf hold?"). A job for `check_job`. The first per version is included, each further one **5 credits**: say so before asking a second one, or pass `max_credits: 0`.
+- `get_simulations`, `adjust_simulation` (other slider values, instant), `delete_simulation` (only when asked). **Free.**
+- `export_part_files` — `format` step, stl, 3mf or dxf (flat parts), `parts` by name. **Free.**
+
+Simulations are hand formulas on the model's real sizes, not finite element analysis. Report them as estimates, never as proof that something is safe.
+
+`check_job` returns the plan or the simulation when it is written, usually in one to two minutes. The replies carry a link that plays the steps or the simulation in live 3D; anyone with that link can see the part.
 
 ## Which tool, briefly
 

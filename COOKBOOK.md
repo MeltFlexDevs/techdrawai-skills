@@ -124,6 +124,20 @@ Turn textures off when the user only wants geometry to print or to check clearan
 
 `drawing_to_3d` does the same from a technical drawing or a dimensioned sketch.
 
+## How to make a part, and whether it holds
+
+```
+[get_cad_part] project_id → the parts by exact name, and what the next steps cost
+[write_build_plan] project_id → job_id; check_job → what to buy, tools, steps, checks
+[simulate_part]
+  project_id
+  question: "How much load can it take before it bends?"
+  max_credits: 0        # only the included one, never a paid one
+[export_part_files] project_id, format: dxf, parts: ["Base plate"]
+```
+
+The first plan and the first simulation of each version of a part are included. Simulations are hand formulas, not finite element analysis: estimates, not a safety sign-off.
+
 ## A trace that comes back empty
 
 `image_to_dxf` returning `no_contours`, or one enormous blob, means the ink and paper cut-off is wrong for that image.
@@ -152,6 +166,10 @@ Cost per operation:
   • render: 5 credits
   • model-3d: 80 credits
   • drawing-to-3d: 80 credits
+  • ai-cad: 80 credits
+  • ai-cad-drawing: 5 credits
+  • ai-cad-build-again: 3 credits
+  • ai-cad-simulation-more: 5 credits
   • dxf: free
   • dwg: free
   • identify: free

@@ -1,6 +1,6 @@
 ---
 name: techdrawai-cad
-description: Turn drawings and photos into CAD files and 3D models with TechDraw AI. Use when the user wants a DXF or DWG for CAD, CNC, laser cutting or plasma cutting; wants to import geometry into Fusion 360, SolidWorks, Onshape, FreeCAD, AutoCAD, Rhino, Blender or LightBurn; wants a 3D model or STL reconstructed from a photograph; wants to check clearance or print a part; or wants a photorealistic product render made from a technical drawing.
+description: Turn drawings and photos into CAD files and 3D models with TechDraw AI. Use when the user wants a DXF or DWG for CAD, CNC, laser cutting or plasma cutting; wants to import geometry into Fusion 360, SolidWorks, Onshape, FreeCAD, AutoCAD, Rhino, Blender or LightBurn; wants a 3D model or STL reconstructed from a photograph; wants to check clearance or print a part; wants a build plan, a simulation (load, bending, tipping) or the files of single parts of a CAD part; or wants a photorealistic product render made from a technical drawing.
 ---
 
 # TechDraw AI: CAD files, 3D models and renders
@@ -42,6 +42,18 @@ A technical drawing or dimensioned sketch becomes the same exact CAD part, with 
 
 ### `cad_to_drawing`
 A finished CAD part (its `project_id`) becomes a dimensioned technical drawing made from the exact model, ISO A3. **5 credits, Studio plan**, one to two minutes.
+
+### After the part is modelled
+All of these take the `project_id` (or the part's techdrawai.com link) and need Studio.
+- `get_cad_part` — the parts with their **exact names**, sizes, materials and masses, and what a plan or a simulation would cost. **Free.** Call it first: the other tools take these names.
+- `get_build_plan` — how each part is made, the other ways it can be made, and the steps. **Free.**
+- `write_build_plan` — the full plan: what to buy, tools, detailed steps, assembly order, checks. A job for `check_job`. The first per version of the model is included; `again: true` costs **3 credits**, so ask before using it.
+- `set_build_process` — `{ "Base plate": "laser" }`; only the ways the plan lists. **Free.**
+- `simulate_part` — `question` in words ("How much weight can the shelf hold?"). A job for `check_job`. The first per version is included, each further one **5 credits**: say so before asking a second one, or pass `max_credits: 0`.
+- `get_simulations`, `adjust_simulation` (other slider values, instant), `delete_simulation` (only when asked). **Free.**
+- `export_part_files` — `format` step, stl, 3mf or dxf (flat parts), `parts` by name. **Free.**
+
+Simulations are hand formulas on the model's real sizes, not finite element analysis. Report them as estimates, never as proof that something is safe.
 
 ### `photo_to_3d`
 A photo of one real object becomes a textured 3D mesh: GLB, STL, OBJ, FBX and USDZ. **80 credits, Studio plan**, refunded if it fails. It follows the photo's shape and colours, not exact dimensions, so it suits furniture, products and AR, not a part to machine. Returns a `job_id` (one to five minutes).

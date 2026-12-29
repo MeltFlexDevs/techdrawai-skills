@@ -1,6 +1,6 @@
 {
   "name": "techdrawai-mcpb-server",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "description": "TechDraw AI: turn a product photo or a description into a dimensioned technical drawing, CAD-ready DXF or DWG, an exact AI CAD part (STEP, STL, 3MF), a textured 3D model or a photoreal render, from your terminal or your AI agent. MCP server and CLI.",

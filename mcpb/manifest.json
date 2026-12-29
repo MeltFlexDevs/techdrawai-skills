@@ -2,9 +2,9 @@
   "manifest_version": "0.2",
   "name": "techdrawai",
   "display_name": "TechDraw AI",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Photo or text to technical drawing, CAD-ready DXF and DWG, printable STL, exact AI CAD parts (STEP), 3D models and product renders.",
-  "long_description": "TechDraw AI turns a photograph of a physical part, or a written description of one, into engineering documentation, directly from Claude. Draft a dimensioned, standards-compliant 2D technical drawing (ISO or ANSI, first or third angle, working, assembly, as-fitted or patent), trace it into real CAD contours as DXF or DWG at true size, extrude artwork into a printable STL, model an exact, editable CAD part (STEP, STL, 3MF) from a description or a drawing and draw it as a dimensioned sheet, reconstruct a photographed object as a textured 3D mesh, or render it as a finished product shot. Tools: generate_technical_drawing, text_to_technical_drawing, image_to_dxf, image_to_stl, render_product, text_to_cad, drawing_to_3d, cad_to_drawing, photo_to_3d, check_job, identify_product and check_credits. Requires a TechDraw AI API key on the Studio plan; every generation is billed to your own account credits and refunded automatically on failure.",
+  "long_description": "TechDraw AI turns a photograph of a physical part, or a written description of one, into engineering documentation, directly from Claude. Draft a dimensioned, standards-compliant 2D technical drawing (ISO or ANSI, first or third angle, working, assembly, as-fitted or patent), trace it into real CAD contours as DXF or DWG at true size, extrude artwork into a printable STL, model an exact, editable CAD part (STEP, STL, 3MF) from a description or a drawing and draw it as a dimensioned sheet, get its build plan and simulate how it behaves, reconstruct a photographed object as a textured 3D mesh, or render it as a finished product shot. Tools: generate_technical_drawing, text_to_technical_drawing, image_to_dxf, image_to_stl, render_product, text_to_cad, drawing_to_3d, cad_to_drawing, get_cad_part, get_build_plan, write_build_plan, set_build_process, simulate_part, get_simulations, adjust_simulation, delete_simulation, export_part_files, photo_to_3d, check_job, identify_product and check_credits. Requires a TechDraw AI API key on the Studio plan; every generation is billed to your own account credits and refunded automatically on failure.",
   "author": {
     "name": "TechDraw AI",
     "url": "https://github.com/MeltFlexDevs"
@@ -58,6 +58,42 @@
     {
       "name": "cad_to_drawing",
       "description": "Draw a finished AI CAD part as a dimensioned technical drawing made from the exact model (5 credits)."
+    },
+    {
+      "name": "get_cad_part",
+      "description": "A finished CAD part: its parts by exact name, sizes, materials, masses (free)."
+    },
+    {
+      "name": "get_build_plan",
+      "description": "How to make it: the process per part, the other ways, the steps (free)."
+    },
+    {
+      "name": "write_build_plan",
+      "description": "The full build plan: what to buy, tools, detailed steps, assembly, checks (first per version included, again 3 credits)."
+    },
+    {
+      "name": "set_build_process",
+      "description": "Make a part another way (print, CNC, laser, wood...) (free)."
+    },
+    {
+      "name": "simulate_part",
+      "description": "A question about how it behaves (load, bending, tipping), answered with sliders. Hand formulas, not finite element analysis (first per version included, further ones 5 credits)."
+    },
+    {
+      "name": "get_simulations",
+      "description": "Read the simulations of a part (free)."
+    },
+    {
+      "name": "adjust_simulation",
+      "description": "Move a simulation's sliders (free)."
+    },
+    {
+      "name": "delete_simulation",
+      "description": "Take a simulation off the part (free)."
+    },
+    {
+      "name": "export_part_files",
+      "description": "One part, several or all as STEP, STL, 3MF, or DXF for flat parts (free)."
     },
     {
       "name": "photo_to_3d",

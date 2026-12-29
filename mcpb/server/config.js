@@ -20,6 +20,9 @@ export const KEY_PREFIX = "tda_sk_";
  */
 export const DRAWING_COST = 5;
 export const MODEL_3D_COST = 80;
+/** After the first of each version of a model, which is included. */
+export const BUILD_AGAIN_COST = 3;
+export const SIM_MORE_COST = 5;
 function readFile() {
     if (!existsSync(CONFIG_PATH))
         return {};
